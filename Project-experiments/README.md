@@ -134,3 +134,28 @@ RESULTS.md              findings
 RESULTS_bandpass.md     findings of the band-pass sweep
 run_all.sh              everything
 ```
+
+## FGVC-Aircraft DCT experiment
+
+`07_dct_aircraft.py` compares a Hier-COS head and a CE head with the same trainable feature transformation. Both train on clean, frozen ImageNet ResNet-18 features from the official train split. The official validation split tracks training accuracy. The main metric is the fraction of incorrect variant predictions that fall in the correct family. The report shows this fraction at each attenuation setting and at matched variant accuracy.
+
+For each RGB channel, the experiment uses an orthonormal 8×8 DCT. It leaves block means in place and attenuates one band at a time by multiplying its coefficients by `1 - strength`.
+
+| Band | DCT indices | Coefficients per block |
+|---|---|---:|
+| Low | `1 <= u + v <= 5` | 20 |
+| Middle | `6 <= u + v <= 8` | 22 |
+| High | `9 <= u + v <= 14` | 21 |
+
+Images are cropped by 20 pixels at the bottom to remove the source banner, resized to a common square, transformed, reconstructed, and clipped to the RGB range. This is a controlled ablation of JPEG-style block frequencies. It uses the original decoded JPEGs as its reference and does not apply codec quantization or chroma subsampling. Equal attenuation removes different amounts of energy across bands. The report records removed non-DC energy and clipping, and the accuracy-matched comparisons interpolate only within overlapping observed ranges.
+
+Use Python 3.11 or newer with PyTorch, torchvision, Pillow, NumPy and matplotlib. Download the [official aircraft archive](https://www.robots.ox.ac.uk/~vgg/data/fgvc-aircraft/) and unpack it under the ignored `data/` directory. From the repository root, run:
+
+```bash
+python Project-experiments/07_dct_aircraft.py \
+  --aircraft Project-experiments/data/fgvc-aircraft-2013b/data
+```
+
+The command selects CUDA if available and otherwise uses CPU. It downloads the standard ResNet-18 weights through torchvision on first use, or accepts the same checkpoint via `--checkpoint`. Completed feature groups and trained heads are reused on reruns. For a quick check, add `--limit-per-class 2 --epochs 2 --seeds 0 --strengths 1` and set `--out` to a separate directory.
+
+Outputs live in `results/dct_aircraft/` by default and include the Markdown results, a plot, metrics CSV, per-image predictions, and run settings. The paired bootstrap captures test-image variation conditional on the fitted heads. The annotated data and pretrained weights are never modified by the experiment.

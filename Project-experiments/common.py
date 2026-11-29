@@ -41,16 +41,21 @@ METHODS = ["ce_linear", "ce_mlp", "hiercos"]
 # Hierarchy
 # ----------------------------------------------------------------------------------------------------------------- #
 class Hierarchy:
-    """CIFAR-100 5-level hierarchy (same tree as ../data/cifar-l5/original/cifar_100_tree.pkl)."""
+    """Top-down class paths, defaulting to the paper's five-level CIFAR-100 tree."""
 
-    def __init__(self):
-        sys.path.insert(0, REPO)
-        from _cifar100.cifar100_get_tree_target_level5 import trees  # rows: [leaf, L4, L3, L2, L1]
-        t = np.array(trees)
-        assert (t[:, 0] == np.arange(100)).all()
-        self.paths = t[:, [4, 3, 2, 1, 0]].astype(np.int64)  # (100, 5) top-down: L1..L5 index per level
-        self.n_levels = 5
-        self.level_sizes = [len(np.unique(self.paths[:, l])) for l in range(5)]  # [2, 4, 8, 20, 100]
+    def __init__(self, paths=None):
+        if paths is None:
+            sys.path.insert(0, REPO)
+            from _cifar100.cifar100_get_tree_target_level5 import trees  # rows: [leaf, L4, L3, L2, L1]
+            paths = np.asarray(trees)[:, ::-1]
+        self.paths = np.ascontiguousarray(paths, dtype=np.int64)
+        n_classes, self.n_levels = self.paths.shape
+        if not np.array_equal(self.paths[:, -1], np.arange(n_classes)):
+            raise ValueError("Hierarchy rows must be in leaf-index order")
+        self.level_sizes = [len(np.unique(col)) for col in self.paths.T]
+        for column, size in zip(self.paths.T, self.level_sizes):
+            if not np.array_equal(np.unique(column), np.arange(size)):
+                raise ValueError("Hierarchy node indices must be contiguous within each level")
         self.offsets = np.concatenate([[0], np.cumsum(self.level_sizes)[:-1]])
         self.n_nodes = int(sum(self.level_sizes))  # 134 = dimension of Hier-COS space
         self.node_ids = self.paths + self.offsets[None, :]  # (100, 5) global node id per level
@@ -59,24 +64,24 @@ class Hierarchy:
         # LCA height distance between leaves (0 = same class, 5 = only root in common)
         same = self.paths[:, None, :] == self.paths[None, :, :]  # (100, 100, 5)
         prefix = np.cumprod(same, axis=2).sum(2)  # number of shared top-down levels
-        self.dist = (5 - prefix).astype(np.int64)
+        self.dist = (self.n_levels - prefix).astype(np.int64)
 
         # Leaf subspace = ancestors + leaf node (leaves have no descendants)
-        self.leaf_membership = np.zeros((100, self.n_nodes), np.float32)
-        for c in range(100):
+        self.leaf_membership = np.zeros((n_classes, self.n_nodes), np.float32)
+        for c in range(n_classes):
             self.leaf_membership[c, self.node_ids[c]] = 1.0
         # Level-l node subspace = ancestors + node + all descendants (fa=True, fd=True in the repo)
         self.level_membership = []
-        for l in range(5):
+        for l in range(self.n_levels):
             m = np.zeros((self.level_sizes[l], self.n_nodes), np.float32)
-            for c in range(100):
+            for c in range(n_classes):
                 m[self.paths[c, l], self.node_ids[c]] = 1.0
             self.level_membership.append(m)
         # Leaf -> node aggregation matrix for summing CE probabilities into level nodes
-        self.leaf_to_level = [np.eye(self.level_sizes[l], dtype=np.float32)[self.paths[:, l]] for l in range(5)]
+        self.leaf_to_level = [np.eye(size, dtype=np.float32)[col] for col, size in zip(self.paths.T, self.level_sizes)]
 
         # Path-weighted target: w_l ∝ exp(1/(h+1-l)), squared & normalised to sum 1 (repo: node_prob_distribution)
-        arr = np.arange(5, 0, -1)
+        arr = np.arange(self.n_levels, 0, -1)
         w = np.exp(1.0 / arr)
         self.path_weights = np.square(w / np.linalg.norm(w)).astype(np.float32)
 
@@ -384,7 +389,7 @@ class CEHead(nn.Module):
     def __init__(self, feat_dim, hier, mlp):
         super().__init__()
         self.transform = TransformationHead(feat_dim, hier.n_nodes) if mlp else nn.Identity()
-        self.fc = nn.Linear(hier.n_nodes if mlp else feat_dim, 100)
+        self.fc = nn.Linear(hier.n_nodes if mlp else feat_dim, hier.level_sizes[-1])
 
     def forward(self, f):
         return self.fc(self.transform(f))
@@ -424,21 +429,53 @@ def subspace_scores(z, membership):
 
 @torch.no_grad()
 def head_scores(method, head, feats, H, batch=4096):
-    """-> leaf scores (N,100) and native level scores [ (N, size_l) for L1..L4 ] as numpy."""
+    """Return leaf scores and native scores for each ancestor level as NumPy arrays."""
     head.eval()
-    leaf, levels = [], [[] for _ in range(4)]
+    levels = [[] for _ in H["level_sizes"][:-1]]
+    leaf = []
     for i in range(0, feats.shape[0], batch):
         out = head(feats[i:i + batch])
         if method == "hiercos":
             leaf.append(subspace_scores(out, H["leaf_membership"]))
-            for l in range(4):
+            for l in range(len(levels)):
                 levels[l].append(subspace_scores(out, H["level_membership"][l]))
         else:
             p = out.softmax(1)
             leaf.append(p)
-            for l in range(4):
+            for l in range(len(levels)):
                 levels[l].append(p @ H["leaf_to_level"][l])
     return torch.cat(leaf).cpu().numpy(), [torch.cat(v).cpu().numpy() for v in levels]
+
+
+def train_one(method, seed, tr, va, hier, H, args, dev):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    xtr, ytr = tr
+    head = build_head(method, xtr.shape[1], hier, seed).to(dev)
+    opt = torch.optim.SGD(head.parameters(), lr=args.lr, momentum=0.9, weight_decay=args.wd)
+    n = xtr.shape[0]
+    steps_per_epoch = n // args.batch_size
+    for ep in range(args.epochs):
+        lr = args.lr / 2 * (np.cos(np.pi * ep / args.epochs) + 1)  # repo: cosine_anneal_schedule
+        for g in opt.param_groups:
+            g["lr"] = lr
+        head.train()
+        perm = torch.randperm(n, device=dev)
+        tot = 0.0
+        for s in range(steps_per_epoch):
+            idx = perm[s * args.batch_size:(s + 1) * args.batch_size]
+            f, y = xtr[idx], ytr[idx]
+            out = head(f)
+            loss = hiercos_loss(out, y, H, args.alpha) if method == "hiercos" else F.cross_entropy(out, y)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+            tot += loss.item()
+        if ep == args.epochs - 1 or (ep + 1) % max(1, args.epochs // 5) == 0:
+            leaf, _ = head_scores(method, head, va[0], H)
+            acc = (leaf.argmax(1) == va[1].cpu().numpy()).mean()
+            print(f"    [{method} s{seed}] ep {ep + 1:3d}  loss {tot / steps_per_epoch:.4f}  val leaf acc {acc:.4f}")
+    return head, float(acc)
 
 
 # ----------------------------------------------------------------------------------------------------------------- #

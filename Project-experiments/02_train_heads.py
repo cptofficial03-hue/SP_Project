@@ -13,42 +13,9 @@ Usage:
 import os
 import argparse
 
-import numpy as np
 import torch
-import torch.nn.functional as F
 
 import common as C
-
-
-def train_one(method, seed, tr, va, hier, H, args, dev):
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    xtr, ytr = tr
-    head = C.build_head(method, xtr.shape[1], hier, seed).to(dev)
-    opt = torch.optim.SGD(head.parameters(), lr=args.lr, momentum=0.9, weight_decay=args.wd)
-    n = xtr.shape[0]
-    steps_per_epoch = n // args.batch_size
-    for ep in range(args.epochs):
-        lr = args.lr / 2 * (np.cos(np.pi * ep / args.epochs) + 1)  # repo: cosine_anneal_schedule
-        for g in opt.param_groups:
-            g["lr"] = lr
-        head.train()
-        perm = torch.randperm(n, device=dev)
-        tot = 0.0
-        for s in range(steps_per_epoch):
-            idx = perm[s * args.batch_size:(s + 1) * args.batch_size]
-            f, y = xtr[idx], ytr[idx]
-            out = head(f)
-            loss = C.hiercos_loss(out, y, H, args.alpha) if method == "hiercos" else F.cross_entropy(out, y)
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            opt.step()
-            tot += loss.item()
-        if ep == args.epochs - 1 or (ep + 1) % max(1, args.epochs // 5) == 0:
-            leaf, _ = C.head_scores(method, head, va[0], H)
-            acc = (leaf.argmax(1) == va[1].cpu().numpy()).mean()
-            print(f"    [{method} s{seed}] ep {ep + 1:3d}  loss {tot / steps_per_epoch:.4f}  val leaf acc {acc:.4f}")
-    return head, float(acc)
 
 
 def main():
@@ -75,7 +42,7 @@ def main():
     summary = {}
     for method in args.methods:
         for seed in args.seeds:
-            head, acc = train_one(method, seed, tr, va, hier, H, args, dev)
+            head, acc = C.train_one(method, seed, tr, va, hier, H, args, dev)
             torch.save({"state_dict": head.state_dict(), "method": method, "seed": seed, "args": vars(args)},
                        os.path.join(head_dir, f"{method}__seed{seed}.pt"))
             summary[f"{method}__seed{seed}"] = acc

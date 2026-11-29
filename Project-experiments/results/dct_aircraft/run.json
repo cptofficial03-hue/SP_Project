@@ -1,0 +1,52 @@
+{
+  "arguments": {
+    "aircraft": "Project-experiments/data/fgvc-aircraft-2013b/data",
+    "checkpoint": "/media/ibtesam/Productivity/Hier-COS/Project-experiments/cache/resnet18-f37072fd.pth",
+    "device": "auto",
+    "size": 160,
+    "strengths": [
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "epochs": 25,
+    "batch_size": 64,
+    "feature_batch": 32,
+    "conditions_per_pass": 3,
+    "workers": 0,
+    "threads": 4,
+    "limit_per_class": null,
+    "out": "/media/ibtesam/Productivity/Hier-COS/Project-experiments/results/dct_aircraft",
+    "lr": 0.1,
+    "wd": 0.0005,
+    "alpha": 0.05
+  },
+  "device": "cpu",
+  "seconds_this_invocation": 1193.42,
+  "cache_id": "ed2ccc265533bba3",
+  "test_images": 3333,
+  "level_sizes": [
+    30,
+    70,
+    100
+  ],
+  "validation_variant_accuracy": {
+    "ce_mlp/0": 0.34473447344734476,
+    "ce_mlp/1": 0.33693369336933693,
+    "ce_mlp/2": 0.3363336333633363,
+    "hiercos/0": 0.33123312331233123,
+    "hiercos/1": 0.2994299429942994,
+    "hiercos/2": 0.3051305130513051
+  },
+  "versions": {
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "numpy": "2.5.4"
+  }
+}
