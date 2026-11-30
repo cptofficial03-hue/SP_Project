@@ -83,6 +83,12 @@ All the bash scripts need to be executed at the same directory with main.py <br/
 ## Acknowledgement
 The python file `util/hiercos_construction.py` contains the **most important** changes (Hier-COS construction and the loss function). This codebase is largely refactored from the following GitHub repositories: <br/>
 
+
+##Contributions
+Yash Atul Dighade - 24AI10049 - 
+Ibtesam Ahmed -
+Uday kalyan -
+
 - [HAF](https://github.com/07Agarg/HAF)
 - [HAFrame](https://github.com/ltong1130ztr/HAFrame)
 
