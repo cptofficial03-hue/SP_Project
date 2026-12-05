@@ -88,9 +88,6 @@ The python file `util/hiercos_construction.py` contains the **most important** c
 
 
 ## Team Contributions
-Group 11 – *Hierarchy in the Frequency Domain* ([slides](docs/Hierarchy_in_the_Frequency_Domain.pptx))
-
-Slides 1–2 (title and problem statement) were prepared jointly by all members.
 
 | Member | Roll No. | Contribution |
 |---|---|---|
