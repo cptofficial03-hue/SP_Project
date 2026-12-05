@@ -6,3 +6,18 @@ pytorch_grad_cam
 __pycache__/
 experiments/wildlife_species/
 
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Run output
+*.log

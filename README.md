@@ -83,15 +83,17 @@ All the bash scripts need to be executed at the same directory with main.py <br/
 ## Acknowledgement
 The python file `util/hiercos_construction.py` contains the **most important** changes (Hier-COS construction and the loss function). This codebase is largely refactored from the following GitHub repositories: <br/>
 
-
-##Contributions
-Yash Atul Dighade - 24AI10049 - 
-Ibtesam Ahmed -
-Uday kalyan -
-
 - [HAF](https://github.com/07Agarg/HAF)
 - [HAFrame](https://github.com/ltong1130ztr/HAFrame)
 
 
+## Team Contributions
+Group 11 – *Hierarchy in the Frequency Domain* ([slides](docs/Hierarchy_in_the_Frequency_Domain.pptx))
 
- 
+Slides 1–2 (title and problem statement) were prepared jointly by all members.
+
+| Member | Roll No. | Contribution |
+|---|---|---|
+| Yash Atul Dighade | 24AI10049 | Formulation and hypotheses (H1–H4), data pipeline, Hier-COS architecture and head comparison, benchmark methods and statistics |
+| Uday Kalyan | 24AI10014 | Signal model of the corruptions (filters, resampling, noise, block DCT), Fourier filtering, ideal resampling, McNemar test, evaluation metrics |
+| Ibtesam Ahmed | 24AI10027 | Results for aliasing (H1), phase and restoration (H2, H3) and JPEG-style DCT (H4); discussion, limitations and conclusion; DCT band attenuation |
