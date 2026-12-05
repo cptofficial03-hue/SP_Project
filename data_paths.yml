@@ -1,7 +1,6 @@
-# my paths
-fgvc-aircraft: '/home/ashimag/Datasets/fgvc_aircraft/'
-cifar-100: '/home/ashimag/Datasets/cifar100/'
-inaturalist19-224: '/home/ashimag/Datasets/iNat19/'
-tiered-imagenet-224: '/home/ashimag/Datasets/tiered_imagenet/'
-wildlife-species: '/home/ashimag/Datasets/wildlife_species/'
-
+# Set these to where the datasets live on your machine
+fgvc-aircraft: '<PATH_TO_DATASETS>/fgvc_aircraft/'
+cifar-100: '<PATH_TO_DATASETS>/CIFAR-100/'
+inaturalist19-224: '<PATH_TO_DATASETS>/iNat2019/'
+tiered-imagenet-224: '<PATH_TO_DATASETS>/tiered_ImageNet_H/'
+wildlife-species: '<PATH_TO_DATASETS>/wildlife_species/'
